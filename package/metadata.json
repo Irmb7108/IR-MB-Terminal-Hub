@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "IR-MB"
+            }
+        ],
+        "Category": "Application Launchers",
+        "Description": "A lightweight terminal launcher with a custom dark interface for KDE Plasma 6",
+        "Description[fa]": "ویجت اجرای سریع ترمینال‌ها با رابط کاربری اختصاصی برای KDE Plasma 6",
+        "EnabledByDefault": false,
+        "Icon": "utilities-terminal",
+        "Id": "org.irmb.terminalhub",
+        "License": "GPL-3.0-or-later",
+        "Name": "IR-MB Terminal Hub",
+        "Version": "1.1.0",
+        "Website": "https://github.com/Irmb7108/IR-MB-Terminal-Hub",
+        "BugReportUrl": "https://github.com/Irmb7108/IR-MB-Terminal-Hub/issues"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

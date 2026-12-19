@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="64"
+     height="64"
+     viewBox="0 0 64 64">
+
+    <defs>
+        <linearGradient id="terminal"
+                        x1="0%" y1="0%"
+                        x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#39F5E9"/>
+            <stop offset="100%" stop-color="#149BAB"/>
+        </linearGradient>
+
+        <linearGradient id="surface"
+                        x1="0%" y1="0%"
+                        x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#10242C"/>
+            <stop offset="100%" stop-color="#060C13"/>
+        </linearGradient>
+    </defs>
+
+    <rect x="4"
+          y="8"
+          width="56"
+          height="48"
+          rx="11"
+          fill="url(#surface)"
+          stroke="url(#terminal)"
+          stroke-width="3"/>
+
+    <path d="M 5,21 H 59"
+          fill="none"
+          stroke="#25505B"
+          stroke-width="2"/>
+
+    <circle cx="14" cy="15" r="2.3" fill="#FF3344"/>
+    <circle cx="22" cy="15" r="2.3" fill="#FFB773"/>
+    <circle cx="30" cy="15" r="2.3" fill="#39E6A1"/>
+
+    <path d="M 15,29 L 25,37 L 15,45"
+          fill="none"
+          stroke="url(#terminal)"
+          stroke-width="4.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <path d="M 31,45 H 47"
+          fill="none"
+          stroke="#FF3344"
+          stroke-width="4"
+          stroke-linecap="round"/>
+
+</svg>
