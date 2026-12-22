@@ -25,6 +25,7 @@ PlasmoidItem {
     readonly property color accent: "#25D8DF"
     readonly property color crimson: "#FF3344"
     readonly property color green: "#39E6A1"
+    readonly property color amber: "#FFB773"
 
     readonly property color textColor: "#DCE6EA"
     readonly property color mutedColor: "#829BA6"
@@ -35,52 +36,133 @@ PlasmoidItem {
             desktop: "Alacritty.desktop",
             iconName: "Alacritty",
             number: "01",
-            color: "#FF5263"
+            color: "#FF5263",
+            cmd: "alacritty",
+            pkg: "alacritty"
         },
         {
             name: "Ghostty",
             desktop: "com.mitchellh.ghostty.desktop",
             iconName: "com.mitchellh.ghostty",
             number: "02",
-            color: "#78B7FF"
+            color: "#78B7FF",
+            cmd: "ghostty",
+            pkg: "ghostty"
         },
         {
             name: "Kitty",
             desktop: "kitty.desktop",
             iconName: "kitty",
             number: "03",
-            color: "#FFB773"
+            color: "#FFB773",
+            cmd: "kitty",
+            pkg: "kitty"
         },
         {
             name: "WezTerm",
             desktop: "org.wezfurlong.wezterm.desktop",
             iconName: "org.wezfurlong.wezterm",
             number: "04",
-            color: "#BD93F9"
+            color: "#BD93F9",
+            cmd: "wezterm",
+            pkg: "wezterm"
         },
         {
             name: "Konsole",
             desktop: "org.kde.konsole.desktop",
             iconName: "utilities-terminal",
             number: "05",
-            color: "#25D8DF"
+            color: "#25D8DF",
+            cmd: "konsole",
+            pkg: "konsole"
         },
         {
             name: "Foot",
             desktop: "foot.desktop",
             iconName: "foot",
             number: "06",
-            color: "#39E6A1"
+            color: "#39E6A1",
+            cmd: "foot",
+            pkg: "foot"
         }
     ]
 
-    // IR-MB Terminal Hub — Launcher V1.1
+    // Map of desktopId -> boolean (true when installed)
+    property var installedMap: ({})
+    property int readyCount: 0
+
+    readonly property string checkCommand:
+        "/bin/sh -c 'for c in alacritty ghostty kitty wezterm konsole foot; do " +
+        "if command -v \"$c\" >/dev/null 2>&1; then printf \"%s=1\\n\" \"$c\"; " +
+        "else printf \"%s=0\\n\" \"$c\"; fi; done'"
+
+    function isInstalled(desktopId) {
+        if (root.installedMap[desktopId] === undefined) {
+            return true
+        }
+        return root.installedMap[desktopId] === true
+    }
+
+    function refreshInstalled() {
+        checker.disconnectSource(root.checkCommand)
+        checker.connectSource(root.checkCommand)
+    }
+
+    function findTerminal(desktopId) {
+        for (let i = 0; i < root.terminals.length; i++) {
+            if (root.terminals[i].desktop === desktopId) {
+                return root.terminals[i]
+            }
+        }
+        return null
+    }
+
+    // IR-MB Terminal Hub — Launcher V1.2
+
+    Plasma5Support.DataSource {
+        id: checker
+
+        engine: "executable"
+        connectedSources: []
+
+        onNewData: function(sourceName, data) {
+            const stdout = String(data["stdout"] || "")
+            const lines = stdout.split(/\r?\n/)
+            const byCmd = {}
+
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim()
+                const eq = line.indexOf("=")
+                if (eq > 0) {
+                    const key = line.slice(0, eq)
+                    const val = line.slice(eq + 1)
+                    byCmd[key] = (val === "1")
+                }
+            }
+
+            const nextMap = {}
+            let count = 0
+
+            for (let i = 0; i < root.terminals.length; i++) {
+                const item = root.terminals[i]
+                const ok = byCmd[item.cmd] === true
+                nextMap[item.desktop] = ok
+                if (ok) {
+                    count++
+                }
+            }
+
+            root.installedMap = nextMap
+            root.readyCount = count
+
+            disconnectSource(sourceName)
+        }
+    }
 
     Plasma5Support.DataSource {
         id: executable
 
         engine: "executable"
-
         connectedSources: []
 
         onNewData: function(sourceName, data) {
@@ -103,30 +185,52 @@ PlasmoidItem {
         }
     }
 
-    readonly property var terminalCommands: ({
-        "Alacritty.desktop":
-            "/usr/bin/alacritty",
+    function installTerminal(term) {
+        const pkg = term.pkg
+        const name = term.name
 
-        "com.mitchellh.ghostty.desktop":
-            "/usr/bin/ghostty",
+        if (!/^[a-z0-9._+-]+$/.test(pkg)) {
+            console.error("IR-MB: Invalid package name:", pkg)
+            return
+        }
 
-        "kitty.desktop":
-            "/usr/bin/kitty",
+        const installerScript =
+            "printf '\\033[1;36m━━ IR-MB // TERMINAL HUB ━━\\033[0m\\n\\n';" +
+            "printf 'Installing %s (%s)...\\n\\n' '" + name + "' '" + pkg + "';" +
+            "if pacman -Si '" + pkg + "' >/dev/null 2>&1; then " +
+                "sudo pacman -S --needed '" + pkg + "'; " +
+            "elif command -v yay >/dev/null 2>&1; then " +
+                "yay -S --needed '" + pkg + "'; " +
+            "elif command -v paru >/dev/null 2>&1; then " +
+                "paru -S --needed '" + pkg + "'; " +
+            "else " +
+                "printf 'No supported package manager/AUR helper found.\\n'; " +
+            "fi;" +
+            "printf '\\n'; read -n 1 -s -r -p 'Press any key to close...'; printf '\\n'"
 
-        "org.wezfurlong.wezterm.desktop":
-            "/usr/bin/wezterm",
+        const escaped = installerScript.replace(/'/g, "'\\''")
 
-        "org.kde.konsole.desktop":
-            "/usr/bin/konsole",
+        const command =
+            "/usr/bin/systemd-run --user --collect --quiet -- /bin/sh -c '" +
+            "if command -v konsole >/dev/null 2>&1; then exec konsole -e /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "elif command -v alacritty >/dev/null 2>&1; then exec alacritty -e /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "elif command -v kitty >/dev/null 2>&1; then exec kitty /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "elif command -v wezterm >/dev/null 2>&1; then exec wezterm start -- /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "elif command -v ghostty >/dev/null 2>&1; then exec ghostty -e /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "elif command -v foot >/dev/null 2>&1; then exec foot /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "elif command -v xterm >/dev/null 2>&1; then exec xterm -e /bin/sh -c \"" + escaped.replace(/"/g, "\\\"") + "\"; " +
+            "fi'"
 
-        "foot.desktop":
-            "/usr/bin/foot"
-    })
+        console.log("IR-MB: Opening installer for", pkg)
+
+        executable.connectSource(command)
+        root.expanded = false
+    }
 
     function launchTerminal(desktopId) {
-        const binary = terminalCommands[desktopId]
+        const term = findTerminal(desktopId)
 
-        if (typeof binary !== "string") {
+        if (!term) {
             console.error(
                 "IR-MB: Unknown terminal:",
                 desktopId
@@ -134,15 +238,28 @@ PlasmoidItem {
             return
         }
 
-        const command =
-            "/usr/bin/systemd-run --user --collect --quiet -- "
-            + binary
+        if (!isInstalled(desktopId)) {
+            installTerminal(term)
+            return
+        }
 
-        console.log("IR-MB: Launching", binary)
+        const command =
+            "/usr/bin/systemd-run --user --collect --quiet -- " +
+            "/usr/bin/env " + term.cmd
+
+        console.log("IR-MB: Launching", term.cmd)
 
         executable.connectSource(command)
 
         root.expanded = false
+    }
+
+    Component.onCompleted: refreshInstalled()
+
+    onExpandedChanged: {
+        if (root.expanded) {
+            refreshInstalled()
+        }
     }
 
     compactRepresentation: MouseArea {
@@ -339,6 +456,9 @@ PlasmoidItem {
                     required property var modelData
                     required property int index
 
+                    readonly property bool available:
+                        root.isInstalled(entry.modelData.desktop)
+
                     Layout.fillWidth: true
                     Layout.preferredHeight: 45
                     Layout.minimumHeight: 43
@@ -352,8 +472,14 @@ PlasmoidItem {
                     border.width: 1
 
                     border.color: entryMouse.containsMouse
-                        ? "#285461"
+                        ? (entry.available ? "#285461" : "#6B4F32")
                         : "transparent"
+
+                    opacity: entry.available
+                        ? 1.0
+                        : entryMouse.containsMouse
+                            ? 1.0
+                            : 0.72
 
                     Behavior on color {
                         ColorAnimation {
@@ -363,6 +489,12 @@ PlasmoidItem {
 
                     Behavior on border.color {
                         ColorAnimation {
+                            duration: 120
+                        }
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation {
                             duration: 120
                         }
                     }
@@ -381,7 +513,9 @@ PlasmoidItem {
 
                         radius: 2
 
-                        color: entry.modelData.color
+                        color: entry.available
+                            ? entry.modelData.color
+                            : root.amber
 
                         opacity: entryMouse.containsMouse
                             ? 1.0
@@ -434,7 +568,7 @@ PlasmoidItem {
                             text: entry.modelData.name
 
                             color: entryMouse.containsMouse
-                                ? root.accent
+                                ? (entry.available ? root.accent : root.amber)
                                 : root.textColor
 
                             font.family: "Google Sans"
@@ -448,7 +582,36 @@ PlasmoidItem {
                             }
                         }
 
+                        Rectangle {
+                            visible: !entry.available
+
+                            Layout.preferredHeight: 18
+                            implicitWidth: installLabel.implicitWidth + 10
+
+                            radius: 4
+
+                            color: "#2A2014"
+                            border.width: 1
+                            border.color: root.amber
+
+                            Text {
+                                id: installLabel
+                                anchors.centerIn: parent
+
+                                text: "INSTALL"
+
+                                color: root.amber
+
+                                font.family: "Monospace"
+                                font.pixelSize: 9
+                                font.weight: Font.Bold
+                                font.letterSpacing: 0.4
+                            }
+                        }
+
                         Text {
+                            visible: entry.available
+
                             text: entry.index === 0
                                 ? "★"
                                 : entry.modelData.number
@@ -503,11 +666,13 @@ PlasmoidItem {
 
                     radius: 3
 
-                    color: root.green
+                    color: root.readyCount === root.terminals.length
+                        ? root.green
+                        : root.amber
                 }
 
                 Text {
-                    text: "06 TERMINALS"
+                    text: root.readyCount + "/" + root.terminals.length + " READY"
 
                     color: root.mutedColor
 
