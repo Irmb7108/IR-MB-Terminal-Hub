@@ -83,13 +83,13 @@ if [[ -d "$TARGET" ]]; then
 
   echo -e "${YELLOW}Existing installation detected.${RESET}"
 
-  read -rp "Upgrade Terminal Hub? [y/N]: " answer
+  read -rp "Upgrade Terminal Hub? [Y/n]: " answer
+  answer="${answer:-Y}"
 
   if [[ ! "$answer" =~ ^[Yy]$ ]]; then
     echo "Installation cancelled."
     exit 0
   fi
-
   BACKUP_ROOT="$HOME/.local/state/irmb-terminalhub/backups"
 
   mkdir -p "$BACKUP_ROOT"
